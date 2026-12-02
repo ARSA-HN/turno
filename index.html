@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0b4f8a">
+  <title>Su turno · SAC ARSA</title>
+  <!--
+    Ticket del ciudadano. Página estática y pública, independiente del sistema de turnos (que solo existe en la
+    red interna de ARSA): el QR del kiosko la abre con los datos del turno después del "#", que el navegador
+    nunca envía al servidor que aloja esta página. No hace peticiones a ningún lado.
+  -->
+  <style>
+    :root { --azul: #0b4f8a; --azul-oscuro: #083a66; --rojo: #b3261e; --gris: #4a5563; --suave: #e8f1fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--suave); color: #1d2530;
+           font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+           display: flex; flex-direction: column; align-items: center; padding: 24px 16px; gap: 16px; }
+    .ticket { width: 100%; max-width: 380px; background: #fff; border-radius: 18px; overflow: hidden;
+              box-shadow: 0 8px 24px rgba(11, 79, 138, .18); text-align: center; }
+    .cabecera { background: var(--azul); color: #fff; padding: 16px; }
+    .cabecera .marca { font-weight: 900; font-size: 1.25rem; letter-spacing: .04em; }
+    .cabecera .sub { font-size: .85rem; opacity: .85; }
+    .cuerpo { padding: 20px 20px 24px; border-top: 2px dashed #cfd5dd; }
+    .etiqueta { font-size: .85rem; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .06em; }
+    .codigo { font-size: clamp(3.8rem, 22vw, 5.5rem); font-weight: 900; color: var(--azul); line-height: 1; margin: 6px 0 10px; }
+    .tramite { font-size: 1.1rem; font-weight: 700; margin-bottom: 4px; }
+    .dato { color: var(--gris); font-size: .95rem; margin: 2px 0; }
+    .aviso { margin-top: 16px; font-weight: 800; color: var(--rojo); }
+    .acciones { width: 100%; max-width: 380px; display: grid; gap: 10px; }
+    button { font: inherit; font-weight: 700; font-size: 1.05rem; border-radius: 12px; padding: 14px; border: 2px solid var(--azul);
+             background: var(--azul); color: #fff; cursor: pointer; }
+    button.secundario { background: #fff; color: var(--azul); }
+    .nota { max-width: 380px; text-align: center; color: var(--gris); font-size: .85rem; }
+    .error { max-width: 380px; background: #fff; border-radius: 12px; padding: 20px; text-align: center; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="ticket" id="ticket" hidden>
+    <div class="cabecera">
+      <div class="marca">ARSA · SAC</div>
+      <div class="sub">Servicio de Atención al Cliente</div>
+    </div>
+    <div class="cuerpo">
+      <div class="etiqueta">Su turno</div>
+      <div class="codigo" id="codigo"></div>
+      <div class="tramite" id="tramite"></div>
+      <div class="dato" id="sede"></div>
+      <div class="dato" id="fecha"></div>
+      <div class="aviso">Esté atento a la pantalla de turnos.</div>
+    </div>
+  </main>
+  <div class="acciones" id="acciones" hidden>
+    <button id="guardar">Guardar ticket como imagen</button>
+    <button id="compartir" class="secundario" hidden>Compartir</button>
+  </div>
+  <p class="nota" id="nota" hidden>Guarde la imagen o tome una captura de pantalla para no perder su número.</p>
+  <div class="error" id="error" hidden>
+    <b>No se encontraron los datos del turno.</b>
+    <p>Vuelva a escanear el código QR que aparece en el kiosko.</p>
+  </div>
+
+  <script>
+    (function () {
+      // #t=A-005&r=Alimentos y Bebidas&s=Tegucigalpa&f=2026-12-02T11:05:00-06:00
+      var p = new URLSearchParams(location.hash.slice(1));
+      var codigo = (p.get('t') || '').slice(0, 12);
+      if (!/^[A-Z]{1,3}-\d{1,4}$/.test(codigo)) {
+        document.getElementById('error').hidden = false;
+        return;
+      }
+      var tramite = (p.get('r') || '').slice(0, 120);
+      var sede = (p.get('s') || '').slice(0, 60);
+      var f = new Date(p.get('f') || '');
+      var fecha = isNaN(f) ? '' : 'Emitido el ' + f.toLocaleDateString('es-HN', { day: '2-digit', month: 'long', year: 'numeric' })
+        + ' a las ' + f.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' });
+
+      // textContent: los datos vienen del enlace y nunca se interpretan como HTML.
+      document.getElementById('codigo').textContent = codigo;
+      document.getElementById('tramite').textContent = tramite;
+      document.getElementById('sede').textContent = sede ? 'Sede ' + sede : '';
+      document.getElementById('fecha').textContent = fecha;
+      document.title = 'Turno ' + codigo + ' · SAC ARSA';
+      ['ticket', 'acciones', 'nota'].forEach(function (id) { document.getElementById(id).hidden = false; });
+
+      /** Dibuja el ticket en un canvas para guardarlo como imagen PNG. */
+      function imagen() {
+        var esc = 2, w = 600, h = 760;
+        var c = document.createElement('canvas');
+        c.width = w * esc; c.height = h * esc;
+        var g = c.getContext('2d');
+        g.scale(esc, esc);
+        var fuente = "'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif";
+        g.fillStyle = '#e8f1fa'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#ffffff'; redondeado(g, 30, 30, w - 60, h - 60, 28); g.fill();
+        g.save(); redondeado(g, 30, 30, w - 60, h - 60, 28); g.clip();
+        g.fillStyle = '#0b4f8a'; g.fillRect(30, 30, w - 60, 130); g.restore();
+        g.textAlign = 'center'; g.fillStyle = '#ffffff';
+        g.font = '900 40px ' + fuente; g.fillText('ARSA · SAC', w / 2, 100);
+        g.font = '400 22px ' + fuente; g.fillText('Servicio de Atención al Cliente', w / 2, 135);
+        g.setLineDash([10, 8]); g.strokeStyle = '#cfd5dd'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(50, 175); g.lineTo(w - 50, 175); g.stroke(); g.setLineDash([]);
+        g.fillStyle = '#4a5563'; g.font = '700 24px ' + fuente; g.fillText('SU TURNO', w / 2, 240);
+        g.fillStyle = '#0b4f8a'; g.font = '900 ' + (codigo.length > 6 ? 120 : 150) + 'px ' + fuente; g.fillText(codigo, w / 2, 395);
+        g.fillStyle = '#1d2530'; g.font = '700 28px ' + fuente;
+        var y = lineas(g, tramite, w / 2, 465, w - 120, 36);
+        g.fillStyle = '#4a5563'; g.font = '400 24px ' + fuente;
+        if (sede) { g.fillText('Sede ' + sede, w / 2, y + 30); y += 36; }
+        if (fecha) { y = lineas(g, fecha, w / 2, y + 36, w - 120, 32); }
+        g.fillStyle = '#b3261e'; g.font = '800 26px ' + fuente; g.fillText('Esté atento a la pantalla de turnos.', w / 2, h - 70);
+        return c;
+      }
+      function redondeado(g, x, y, w, h, r) {
+        g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+      }
+      /** Texto centrado en varias líneas; devuelve la y de la última. */
+      function lineas(g, texto, x, y, ancho, alto) {
+        var palabras = texto.split(' '), linea = '', ultima = y - alto;
+        palabras.forEach(function (pal, i) {
+          var prueba = linea ? linea + ' ' + pal : pal;
+          if (g.measureText(prueba).width > ancho && linea) { ultima += alto; g.fillText(linea, x, ultima); linea = pal; }
+          else linea = prueba;
+          if (i === palabras.length - 1 && linea) { ultima += alto; g.fillText(linea, x, ultima); }
+        });
+        return ultima;
+      }
+      function archivo(cb) {
+        imagen().toBlob(function (b) { cb(new File([b], 'turno-' + codigo + '.png', { type: 'image/png' })); }, 'image/png');
+      }
+
+      document.getElementById('guardar').onclick = function () {
+        archivo(function (f) {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(f);
+          a.download = f.name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+        });
+      };
+      var compartir = document.getElementById('compartir');
+      archivo(function (f) {
+        if (navigator.canShare && navigator.canShare({ files: [f] })) {
+          compartir.hidden = false;
+          compartir.onclick = function () {
+            archivo(function (f2) { navigator.share({ files: [f2], title: 'Turno ' + codigo }).catch(function () {}); });
+          };
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
