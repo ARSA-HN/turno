@@ -42,7 +42,7 @@
   <main class="ticket" id="ticket" hidden>
     <div class="cabecera">
       <div class="marca">ARSA · SAC</div>
-      <div class="sub">Servicio de Atención al Cliente</div>
+      <div class="sub">Servicio de Atención al Ciudadano</div>
     </div>
     <div class="cuerpo">
       <div class="etiqueta">Su turno</div>
@@ -75,8 +75,9 @@
       var tramite = (p.get('r') || '').slice(0, 120);
       var sede = (p.get('s') || '').slice(0, 60);
       var f = new Date(p.get('f') || '');
-      var fecha = isNaN(f) ? '' : 'Emitido el ' + f.toLocaleDateString('es-HN', { day: '2-digit', month: 'long', year: 'numeric' })
-        + ' a las ' + f.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' });
+      // "Emitido: 02/12/2026 · 11:05 a. m." (el espacio de "a. m." no se parte en dos líneas).
+      var fecha = isNaN(f) ? '' : 'Emitido: ' + f.toLocaleDateString('es-HN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+        + ' · ' + f.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0');
 
       // textContent: los datos vienen del enlace y nunca se interpretan como HTML.
       document.getElementById('codigo').textContent = codigo;
@@ -100,7 +101,7 @@
         g.fillStyle = '#0b4f8a'; g.fillRect(30, 30, w - 60, 130); g.restore();
         g.textAlign = 'center'; g.fillStyle = '#ffffff';
         g.font = '900 40px ' + fuente; g.fillText('ARSA · SAC', w / 2, 100);
-        g.font = '400 22px ' + fuente; g.fillText('Servicio de Atención al Cliente', w / 2, 135);
+        g.font = '400 22px ' + fuente; g.fillText('Servicio de Atención al Ciudadano', w / 2, 135);
         g.setLineDash([10, 8]); g.strokeStyle = '#cfd5dd'; g.lineWidth = 3;
         g.beginPath(); g.moveTo(50, 175); g.lineTo(w - 50, 175); g.stroke(); g.setLineDash([]);
         g.fillStyle = '#4a5563'; g.font = '700 24px ' + fuente; g.fillText('SU TURNO', w / 2, 240);
